@@ -14,6 +14,7 @@ Jetstream -> `ingest.py` -> Redpanda -> `worker.py` -> Postgres
 - `worker.py` saves mentions to Postgres
 - `schema.sql` is the mentions table
 - `docker-compose.yml` runs everything
+- `grafana/` sets up the dashboard
 
 ## Run it
 

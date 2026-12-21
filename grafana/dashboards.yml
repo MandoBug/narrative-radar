@@ -1,0 +1,7 @@
+apiVersion: 1
+
+providers:
+  - name: narrative-radar
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
