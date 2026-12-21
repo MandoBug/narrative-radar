@@ -2,12 +2,13 @@
 
 import asyncio
 import json
+import os
 
 from confluent_kafka import Producer
 
 from jetstream import stream_events
 
-REDPANDA = "localhost:19092"
+REDPANDA = os.environ.get("REDPANDA", "localhost:19092")
 TOPIC = "posts"
 REPORT_EVERY_SECONDS = 10
 

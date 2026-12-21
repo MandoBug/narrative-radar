@@ -32,6 +32,32 @@ services:
       - postgres-data:/var/lib/postgresql
       # Postgres runs this once, the first time it starts with an empty database.
       - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+  ingester:
+    build: .
+    command: python ingest.py
+    environment:
+      REDPANDA: redpanda:9092
+    depends_on:
+      - redpanda
+    mem_limit: 512m
+    restart: unless-stopped
+    # Same as Ctrl + C, so the script can finish cleanly.
+    stop_signal: SIGINT
+
+  worker:
+    build: .
+    command: python worker.py
+    environment:
+      REDPANDA: redpanda:9092
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      - redpanda
+      - postgres
+    mem_limit: 512m
+    restart: unless-stopped
+    stop_signal: SIGINT
+    
 volumes:
   redpanda-data:
   postgres-data:
