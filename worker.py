@@ -8,7 +8,7 @@ from confluent_kafka import Consumer, KafkaException
 
 from names import find_names
 
-REDPANDA = "localhost:19092"
+REDPANDA = os.environ.get("REDPANDA", "localhost:19092")
 TOPIC = "posts"
 BATCH_SIZE = 500
 
@@ -33,7 +33,7 @@ def main():
 
 def connect_to_postgres():
     return psycopg.connect(
-        host="localhost",
+        host=os.environ.get("POSTGRES_HOST", "localhost"),
         user="radar",
         dbname="radar",
         password=os.environ["POSTGRES_PASSWORD"],
