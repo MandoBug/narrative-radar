@@ -42,3 +42,4 @@ Measured on an HP ProDesk mini PC (i5-6500T, 16GB RAM), Dec 21 2026.
 | Usual speed | about 50 events/sec |
 | Busiest 10 seconds | 3,488 events/sec |
 | Median lag from Jetstream | 0.18s |
+| Replaying stored posts | about 28,000 events/sec |
