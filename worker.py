@@ -5,7 +5,7 @@ import os
 from datetime import datetime, timedelta
 
 import psycopg
-from confluent_kafka import Consumer, KafkaException
+from confluent_kafka import Consumer, KafkaException, TopicPartition
 
 from names import find_names
 
@@ -43,27 +43,40 @@ def connect_to_postgres():
 
 
 def process_batch(consumer, db):
-    events = read_events(consumer)
-    if not events:
+    messages = read_messages(consumer)
+    if not messages:
         return
 
-    saved = sum(apply_event(db, event) for event in events)
+    saved = sum(apply_event(db, json.loads(message.value())) for message in messages)
 
     # Save first, then move our place in Redpanda. If we crash in between,
     # we read the batch again, and the table ignores what it already has.
     db.commit()
-    consumer.commit(asynchronous=False)
+    consumer.commit(offsets=next_offsets(messages), asynchronous=False)
 
     if saved:
-        print(f"read {len(events)} posts, saved {saved} mentions")
+        print(f"read {len(messages)} posts, saved {saved} mentions")
 
 
-def read_events(consumer):
+def read_messages(consumer):
     messages = consumer.consume(BATCH_SIZE, timeout=1)
     for message in messages:
         if message.error():
             raise KafkaException(message.error())
-    return [json.loads(message.value()) for message in messages]
+    return messages
+
+
+def next_offsets(messages):
+    """Return where to continue in each partition.
+
+    We say it ourselves because the client refuses to commit after a replay.
+    Its own check sees old messages behind a newer bookmark and does nothing.
+    """
+    last_read = {message.partition(): message.offset() for message in messages}
+    return [
+        TopicPartition(TOPIC, partition, offset + 1)
+        for partition, offset in last_read.items()
+    ]
 
 
 def apply_event(db, event):
