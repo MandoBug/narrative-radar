@@ -19,6 +19,7 @@ flowchart LR
 - **Redpanda** holds the last 3 days of posts, so nothing is lost if the worker stops, and old posts can be run through new code.
 - **`worker.py`** finds the names in `names.py` and saves each mention.
 - **Postgres** stores the mentions and works out what is unusual (`spikes.sql`) and what was copied (`copied_posts.sql`).
+- **dbt** counts each finished day at night and checks the results, so there is a small history that can be kept for years.
 - **Grafana** shows it all.
 - **Prometheus** checks every 15 seconds that posts are still moving, and sends a Discord message when they are not.
 
@@ -57,6 +58,7 @@ Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
 
 - **Repeats over losses.** The worker saves to Postgres before it moves its place in Redpanda, and the ingester restarts from slightly too early. Both can repeat work, and the primary key ignores repeats.
 - **Posts are split by account.** This keeps each account's posts in order, so a delete never gets ahead of its post. The cost is that one very busy account can fill up one partition.
+- **dbt for history, not for spikes.** Spikes have to show up within minutes, so they are worked out when the dashboard asks. Finished days do not change much, so they are counted once at night.
 - **Redpanda instead of Kafka.** It works the same way for this and uses less memory.
 - **The public page has its own database login.** It can read counts and nothing else, so nobody can use the page to pull up posts or accounts.
 - **Alerts watch the data, not the programs.** During the quiet spells every container said it was up. The alerts count finished posts instead.
@@ -103,7 +105,7 @@ The passwords never go through GitHub. They were put in the cluster once, by han
 
 ## Tests
 
-GitHub runs them on every pull request, with a real Postgres and a small fake Jetstream. One of them replays a bug I shipped: posts that all share the same time, with a connection that keeps dropping. The alerts have tests too, using Prometheus's own test tool.
+GitHub runs them on every pull request, with a real Postgres and a small fake Jetstream. One of them replays a bug I shipped: posts that all share the same time, with a connection that keeps dropping. The alerts have tests too, using Prometheus's own test tool, and dbt checks the daily history every night.
 
 ## Next
 

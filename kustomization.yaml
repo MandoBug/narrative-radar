@@ -14,12 +14,16 @@ resources:
   - k8s/grafana-public.yaml
   - k8s/prometheus.yaml
   - k8s/alertmanager.yaml
+  - k8s/dbt.yaml
 
-# Raise this number every time the Python code changes. GitHub builds the image with it.
+# Raise a number when the code behind it changes. GitHub builds the image with it.
 images:
   - name: narrative-radar
     newName: ghcr.io/mandobug/narrative-radar
     newTag: "3"
+  - name: narrative-radar-dbt
+    newName: ghcr.io/mandobug/narrative-radar-dbt
+    newTag: "1"
 
 # Files the containers need. When one changes, Kubernetes restarts whoever uses it.
 configMapGenerator:

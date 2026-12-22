@@ -40,6 +40,12 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
       - run: python -m pytest
+      - name: Run the dbt tables and their checks
+        run: |
+          pip install dbt-core==1.12.8 dbt-postgres==1.11.0
+          dbt build --project-dir dbt --profiles-dir dbt
+        env:
+          POSTGRES_PASSWORD: only-for-tests
       - name: Check that the Kubernetes files fit together
         run: kubectl kustomize . > /dev/null
       - name: Test the alerts
@@ -55,6 +61,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - image: narrative-radar
+            folder: .
+            files: "':(glob)*.py' requirements.txt Dockerfile"
+          - image: narrative-radar-dbt
+            folder: dbt
+            files: dbt
 
     steps:
       - uses: actions/checkout@v7
@@ -62,14 +77,14 @@ jobs:
           fetch-depth: 0
       - name: Look for a new version number
         id: version
-        run: bash .github/new_version.sh narrative-radar ':(glob)*.py' requirements.txt Dockerfile >> "$GITHUB_OUTPUT"
+        run: bash .github/new_version.sh ${{ matrix.image }} ${{ matrix.files }} >> "$GITHUB_OUTPUT"
 
       - name: Build the image and send it to GitHub's image store
         if: steps.version.outputs.number
         env:
-          IMAGE: ghcr.io/mandobug/narrative-radar:${{ steps.version.outputs.number }}
+          IMAGE: ghcr.io/mandobug/${{ matrix.image }}:${{ steps.version.outputs.number }}
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker build --tag "$IMAGE" --label org.opencontainers.image.source=https://github.com/MandoBug/narrative-radar .
+          docker build --tag "$IMAGE" --label org.opencontainers.image.source=https://github.com/MandoBug/narrative-radar ${{ matrix.folder }}
           docker push "$IMAGE"

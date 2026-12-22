@@ -1,0 +1,32 @@
+# Every night, count the day that just ended and check the results.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dbt
+spec:
+  schedule: "15 0 * * *"
+  timeZone: America/Los_Angeles
+  # If the box was off at midnight, still run once it is back, up to 12 hours late.
+  startingDeadlineSeconds: 43200
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: dbt
+              image: narrative-radar-dbt
+              args: [build, --exclude-resource-type, unit_test]
+              env:
+                - name: POSTGRES_HOST
+                  value: postgres
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: passwords
+                      key: POSTGRES_PASSWORD
+              resources:
+                limits:
+                  memory: 512Mi
