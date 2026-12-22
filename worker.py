@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import datetime, timedelta
 
 import psycopg
 from confluent_kafka import Consumer, KafkaException
@@ -11,6 +12,7 @@ from names import find_names
 REDPANDA = os.environ.get("REDPANDA", "localhost:19092")
 TOPIC = "posts"
 BATCH_SIZE = 500
+MAX_AGE = timedelta(days=1)
 
 
 def main():
@@ -66,6 +68,9 @@ def read_events(consumer):
 
 def apply_event(db, event):
     """Update the table for one event and return how many mentions were added."""
+    if event["operation"] == "create" and is_old(event):
+        return 0
+
     post_uri = f"at://{event['did']}/{event['collection']}/{event['rkey']}"
 
     if event["operation"] != "create":
@@ -74,6 +79,16 @@ def apply_event(db, event):
         return 0
 
     return save_mentions(db, post_uri, event)
+
+
+def is_old(event):
+    """Jetstream sometimes re-sends an account's whole history as if it were new."""
+    try:
+        written = datetime.fromisoformat(event["record"]["createdAt"])
+        return datetime.fromisoformat(event["time"]) - written > MAX_AGE
+    except (KeyError, TypeError, ValueError):
+        # The date is missing or broken, so we cannot call the post old.
+        return False
 
 
 def save_mentions(db, post_uri, event):
