@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: radar
+          POSTGRES_PASSWORD: only-for-tests
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+
+    env:
+      PGHOST: localhost
+      PGUSER: radar
+      PGPASSWORD: only-for-tests
+      GRAFANA_DB_PASSWORD: only-for-tests
+      GRAFANA_PUBLIC_DB_PASSWORD: only-for-tests
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - run: pip install -r requirements.txt pytest==9.2.0
+      - name: Create the tables and views
+        run: |
+          for file in schema.sql grafana/user.sql spikes.sql copied_posts.sql grafana/public/user.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - run: python -m pytest
