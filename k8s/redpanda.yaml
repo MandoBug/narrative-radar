@@ -1,0 +1,59 @@
+# The name redpanda:9092 always leads here, even when the pod gets a new address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda
+spec:
+  selector:
+    app: redpanda
+  ports:
+    - port: 9092
+---
+# A StatefulSet keeps the same name and the same disk every time the pod restarts.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redpanda
+spec:
+  serviceName: redpanda
+  selector:
+    matchLabels:
+      app: redpanda
+  template:
+    metadata:
+      labels:
+        app: redpanda
+    spec:
+      securityContext:
+        # The image runs as user 101, so the disk has to belong to that group.
+        fsGroup: 101
+      containers:
+        - name: redpanda
+          image: docker.redpanda.com/redpandadata/redpanda:v26.2.2
+          args:
+            - redpanda
+            - start
+            - --smp 1
+            - --memory 1G
+            - --reserve-memory 0M
+            - --overprovisioned
+            - --check=false
+            - --kafka-addr internal://0.0.0.0:9092
+            - --advertise-kafka-addr internal://redpanda:9092
+          readinessProbe:
+            tcpSocket:
+              port: 9092
+          resources:
+            limits:
+              memory: 1536Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/redpanda/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 40Gi

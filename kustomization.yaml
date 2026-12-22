@@ -1,0 +1,43 @@
+# Everything Kubernetes should run. Start or update it all with: kubectl apply -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: radar
+
+resources:
+  - k8s/namespace.yaml
+  - k8s/redpanda.yaml
+  - k8s/postgres.yaml
+  - k8s/ingester.yaml
+  - k8s/worker.yaml
+  - k8s/grafana.yaml
+  - k8s/grafana-public.yaml
+
+# Raise this number every time the Python code changes.
+images:
+  - name: narrative-radar
+    newTag: "1"
+
+# The passwords stay in .env on the box and never go in the repo.
+secretGenerator:
+  - name: passwords
+    envs: [.env]
+
+# Files the containers need. When one changes, Kubernetes restarts whoever uses it.
+configMapGenerator:
+  - name: postgres-setup
+    files:
+      - 1-schema.sql=schema.sql
+      - 2-grafana-user.sql=grafana/user.sql
+      - 3-spikes.sql=spikes.sql
+      - 4-copied-posts.sql=copied_posts.sql
+      - 5-public-user.sql=grafana/public/user.sql
+  - name: grafana
+    files:
+      - grafana/datasource.yml
+      - grafana/dashboards.yml
+      - grafana/dashboard.json
+  - name: grafana-public
+    files:
+      - grafana/public/datasource.yml
+      - grafana/dashboards.yml
+      - grafana/public/dashboard.json

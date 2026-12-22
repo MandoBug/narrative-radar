@@ -1,0 +1,14 @@
+# Settings for k3s itself. Copy this to /etc/rancher/k3s/config.yaml before installing.
+
+# Use the Tailscale address, because it stays the same when the box moves to another network.
+node-ip: 100.98.70.37
+flannel-iface: tailscale0
+
+# k3s comes with a web server that takes ports 80 and 443. Tailscale already does that job here.
+disable:
+  - traefik
+  - servicelb
+
+# The dashboards are only reachable from the box itself. Tailscale decides what goes public.
+kube-proxy-arg:
+  - nodeport-addresses=127.0.0.1/32

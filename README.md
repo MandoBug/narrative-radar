@@ -2,7 +2,7 @@
 
 Watches Bluesky in real time and shows when people suddenly start talking about a brand or public figure.
 
-It runs around the clock on a mini PC at home. It only tracks brands and public figures, never private people.
+It runs around the clock on Kubernetes (k3s), on a mini PC at home. It only tracks brands and public figures, never private people.
 
 **[See the live dashboard](https://homelab.taila5a760.ts.net:8443)** (counts only, no posts)
 
@@ -58,11 +58,31 @@ Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
 - **Posts are split by account.** This keeps each account's posts in order, so a delete never gets ahead of its post. The cost is that one very busy account can fill up one partition.
 - **Redpanda instead of Kafka.** It works the same way for this and uses less memory.
 - **The public page has its own database login.** It can read counts and nothing else, so nobody can use the page to pull up posts or accounts.
+- **Kubernetes on one machine.** Docker Compose was enough for this. I moved it to learn how Kubernetes keeps a system running and updates it.
 
 ## Run it
 
+Make the passwords first. They stay in `.env`, which is never committed:
+
 ```bash
 for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_PUBLIC_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 16)"; done > .env
+```
+
+**On Kubernetes.** This is how it runs at home. `kustomization.yaml` lists everything that starts, and `k8s/k3s.yaml` has the settings for k3s. Change the address in there to your own.
+
+```bash
+sudo install -D -m 644 k8s/k3s.yaml /etc/rancher/k3s/config.yaml
+curl -sfL https://get.k3s.io | sh -
+docker build -t narrative-radar:1 .
+docker save narrative-radar:1 | sudo k3s ctr images import -
+sudo kubectl apply -k .
+```
+
+The dashboard is at http://localhost:30300.
+
+**On a laptop, with Docker Compose:**
+
+```bash
 docker compose up -d redpanda
 docker compose exec redpanda rpk topic create posts -p 3 -c retention.ms=259200000 -c retention.bytes=10737418240
 docker compose up -d --build
@@ -70,9 +90,14 @@ docker compose up -d --build
 
 The dashboard is at http://localhost:3000.
 
+## Tests
+
+GitHub runs them on every pull request, with a real Postgres and a small fake Jetstream. One of them replays a bug I shipped: posts that all share the same time, with a connection that keeps dropping.
+
 ## Next
 
 - Catch copies where a few words were changed
 - Check how old the accounts behind a copy are
 - Sentiment for each mention
-- Move to Kubernetes (k3s) with Argo CD, and watch the pipeline with Prometheus
+- Get an alert from Prometheus when posts stop moving
+- Update the box straight from GitHub with Argo CD

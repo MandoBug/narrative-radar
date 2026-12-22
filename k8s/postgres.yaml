@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18
+          env:
+            - name: POSTGRES_USER
+              value: radar
+            - name: POSTGRES_DB
+              value: radar
+          # POSTGRES_PASSWORD, and the passwords for the two dashboard logins.
+          envFrom:
+            - secretRef:
+                name: passwords
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, radar, -h, localhost]
+          resources:
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            # Postgres runs these once, the first time it starts with an empty database.
+            - name: setup
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: setup
+          configMap:
+            name: postgres-setup
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 20Gi

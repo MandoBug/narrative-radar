@@ -1,0 +1,75 @@
+# The page anyone on the internet can open. It has no login and can only read counts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana-public
+spec:
+  type: NodePort
+  selector:
+    app: grafana-public
+  ports:
+    - port: 3000
+      nodePort: 30301
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana-public
+spec:
+  selector:
+    matchLabels:
+      app: grafana-public
+  template:
+    metadata:
+      labels:
+        app: grafana-public
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.4.0
+          env:
+            - name: GRAFANA_PUBLIC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: passwords
+                  key: GRAFANA_PUBLIC_DB_PASSWORD
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: passwords
+                  key: GRAFANA_ADMIN_PASSWORD
+            - name: GF_SERVER_ROOT_URL
+              value: https://homelab.taila5a760.ts.net:8443
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_DISABLE_LOGIN_FORM
+              value: "true"
+            - name: GF_AUTH_BASIC_ENABLED
+              value: "false"
+            - name: GF_EXPLORE_ENABLED
+              value: "false"
+            - name: GF_SNAPSHOTS_ENABLED
+              value: "false"
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /var/lib/grafana/dashboards/dashboard.json
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+          resources:
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: files
+              mountPath: /etc/grafana/provisioning/datasources/datasource.yml
+              subPath: datasource.yml
+            - name: files
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yml
+              subPath: dashboards.yml
+            - name: files
+              mountPath: /var/lib/grafana/dashboards/dashboard.json
+              subPath: dashboard.json
+      volumes:
+        - name: files
+          configMap:
+            name: grafana-public
