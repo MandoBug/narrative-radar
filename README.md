@@ -1,20 +1,56 @@
 # narrative-radar
 
-Tracks how brands and public figures are talked about on Bluesky, in real time.
+Watches Bluesky in real time and shows when people suddenly start talking about a brand or public figure.
 
-Work in progress. Right now it reads every public post, finds the names in `names.py`, and saves each mention to Postgres.
+It runs around the clock on a mini PC at home. It only tracks brands and public figures, never private people.
 
-Jetstream -> `ingest.py` -> Redpanda -> `worker.py` -> Postgres
+## How it works
 
-## Files
+```mermaid
+flowchart LR
+    bluesky[Jetstream] -->|every public post| ingest[ingest.py]
+    ingest --> redpanda[(Redpanda)]
+    redpanda --> worker[worker.py]
+    worker -->|mentions only| postgres[(Postgres)]
+    postgres --> grafana[Grafana]
+```
 
-- `jetstream.py` reads live posts and picks up where it left off after a disconnect
-- `ingest.py` sends each post to Redpanda
-- `names.py` lists who we track and how to spot them
-- `worker.py` saves mentions to Postgres
-- `schema.sql` is the mentions table
-- `docker-compose.yml` runs everything
-- `grafana/` sets up the dashboard
+- **`ingest.py`** reads the live stream and puts every post in Redpanda.
+- **Redpanda** holds the last 3 days of posts, so nothing is lost if the worker stops, and old posts can be run through new code.
+- **`worker.py`** finds the names in `names.py` and saves each mention.
+- **Postgres** stores the mentions and works out what is unusual (`spikes.sql`).
+- **Grafana** shows it all.
+
+## What counts as a spike
+
+Each name is compared to itself. A spike is a 10 minute window with at least 3 times the usual number of people for that name, and at least 10 of them.
+
+It counts people, not posts. One account posting 500 times is still one person.
+
+## Numbers
+
+Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
+
+| | |
+|---|---|
+| Normal traffic | about 50 posts/sec |
+| Busiest 10 seconds | 3,488 posts/sec |
+| Replaying 1.2 million stored posts | about 28,000 posts/sec |
+| Median delay from Jetstream | 0.18s over 10 minutes |
+
+## Problems I ran into
+
+**The dashboard went quiet for 3 minutes.** I blamed the database, but the silence started 77 seconds before it restarted. One account's 62,920 posts had landed in the stream at once, and everyone else's posts were stuck behind them.
+
+**1 in 8 mentions was an old post.** Jetstream sometimes sends an account's whole history again, so posts from 2024 looked brand new. The worker now skips anything written more than a day before it was seen. I replayed the stored posts through the fix, and it removed 275 of 2,160 mentions.
+
+**The replay crashed the worker in a loop.** The Kafka client refused to save its place because the old posts looked older than its bookmark. The worker now says exactly which offsets to save. It had processed the same batch again and again by then, but the counts never moved, because each mention can only be saved once.
+
+## Choices
+
+- **Repeats over losses.** The worker saves to Postgres before it moves its place in Redpanda, and the ingester restarts from slightly too early. Both can repeat work, and the primary key ignores repeats.
+- **Posts are split by account.** This keeps each account's posts in order, so a delete never gets ahead of its post. The cost is that one very busy account can fill up one partition.
+- **Redpanda instead of Kafka.** It works the same way for this and uses less memory.
 
 ## Run it
 
@@ -25,21 +61,10 @@ docker compose exec redpanda rpk topic create posts -p 3 -c retention.ms=2592000
 docker compose up -d --build
 ```
 
-Watch it work:
-
-```bash
-docker compose logs -f ingester worker
-```
-
 The dashboard is at http://localhost:3000.
 
-## Numbers so far
+## Next
 
-Measured on an HP ProDesk mini PC (i5-6500T, 16GB RAM), Dec 21 2026.
-
-| Metric | Result |
-|---|---|
-| Usual speed | about 50 events/sec |
-| Busiest 10 seconds | 3,488 events/sec |
-| Median lag from Jetstream | 0.18s |
-| Replaying stored posts | about 28,000 events/sec |
+- Find groups of accounts posting the same text at the same time
+- Sentiment for each mention
+- Move to Kubernetes (k3s) with Argo CD, and watch the pipeline with Prometheus
