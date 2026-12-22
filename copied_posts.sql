@@ -28,7 +28,7 @@ timed AS (
         seen_at - lag(seen_at) OVER (PARTITION BY words ORDER BY seen_at) AS since_last_copy
     FROM cleaned
     -- Short posts like "I love Disney" match by accident.
-    WHERE length(words) >= 40
+    WHERE length(words) >= 45
 ),
 grouped AS (
     -- A quiet gap of more than 10 minutes starts a new group.
