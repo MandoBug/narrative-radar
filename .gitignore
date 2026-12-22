@@ -2,3 +2,6 @@ data/
 .venv/
 __pycache__/
 .env
+dbt/target/
+dbt/logs/
+dbt/.user.yml

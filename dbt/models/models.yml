@@ -1,0 +1,38 @@
+version: 2
+
+# Tables the pipeline fills. dbt only reads these.
+sources:
+  - name: radar
+    schema: public
+    tables:
+      - name: mentions
+      - name: activity
+
+models:
+  - name: daily_names
+    columns:
+      - name: day
+        data_tests: [not_null]
+      - name: name
+        data_tests: [not_null]
+
+unit_tests:
+  - name: a_loud_account_counts_as_one_person
+    model: daily_names
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: source('radar', 'mentions')
+        format: sql
+        rows: |
+          SELECT 'Tesla' AS name, 'loud bot' AS author_did, timestamptz '2026-12-10 20:00+00' AS seen_at
+          UNION ALL SELECT 'Tesla', 'loud bot', '2026-12-10 20:01+00'
+          UNION ALL SELECT 'Tesla', 'someone', '2026-12-10 20:02+00'
+          -- Already Dec 11 in London, but still Dec 10 in California.
+          UNION ALL SELECT 'Tesla', 'night owl', '2026-12-11 05:00+00'
+      - input: source('radar', 'activity')
+        rows: []
+    expect:
+      rows:
+        - {day: "2026-12-10", name: Tesla, posts: 4, people: 3, spikes: 0}

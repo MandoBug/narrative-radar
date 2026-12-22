@@ -1,0 +1,12 @@
+radar:
+  target: radar
+  outputs:
+    radar:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: 5432
+      user: radar
+      password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      dbname: radar
+      schema: history
+      threads: 1

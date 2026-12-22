@@ -1,0 +1,16 @@
+name: radar
+version: "1.0"
+profile: radar
+
+vars:
+  time_zone: America/Los_Angeles
+
+models:
+  # Both dashboards may read these tables. They only hold counts.
+  +grants:
+    select: [grafana, grafana_public]
+
+on-run-end: GRANT USAGE ON SCHEMA {{ target.schema }} TO grafana, grafana_public
+
+flags:
+  send_anonymous_usage_stats: false
