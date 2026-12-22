@@ -29,7 +29,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 20,
         "h": 11
       },
       "targets": [
@@ -161,6 +161,73 @@
       }
     },
     {
+      "id": 6,
+      "title": "Behind by",
+      "description": "How old the newest mention is. Seconds are normal. Minutes mean a flood or a problem.",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT extract(epoch FROM now() - max(seen_at)) AS seconds\nFROM mentions"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 120
+              },
+              {
+                "color": "red",
+                "value": 600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 4,
       "title": "Compared to usual",
       "description": "The last full 10 minutes against each name's own average over the past day.",
@@ -227,6 +294,10 @@
               {
                 "id": "custom.width",
                 "value": 75
+              },
+              {
+                "id": "decimals",
+                "value": 1
               }
             ]
           },
@@ -239,6 +310,10 @@
               {
                 "id": "custom.width",
                 "value": 100
+              },
+              {
+                "id": "decimals",
+                "value": 1
               }
             ]
           }
@@ -277,7 +352,9 @@
         "showHeader": true
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No spikes in this time range"
+        },
         "overrides": [
           {
             "matcher": {
@@ -324,6 +401,10 @@
               {
                 "id": "custom.width",
                 "value": 75
+              },
+              {
+                "id": "decimals",
+                "value": 1
               }
             ]
           }
@@ -404,6 +485,105 @@
       }
     },
     {
+      "id": 7,
+      "title": "Same text, many accounts",
+      "description": "3 or more accounts posting the same words, each within 10 minutes of the last. Could be a campaign, could be a shared headline.",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT last_seen AS \"time\", names, accounts, posts, minutes, example\nFROM copied_posts($__timeFrom(), $__timeTo())\nORDER BY accounts DESC\nLIMIT 50"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None in this time range"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "names"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "accounts"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "posts"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "minutes"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 3,
       "title": "Latest mentions",
       "description": "",
@@ -414,7 +594,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 29,
         "w": 24,
         "h": 12
       },
