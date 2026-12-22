@@ -8,7 +8,7 @@ It runs around the clock on a mini PC at home. It only tracks brands and public 
 
 ```mermaid
 flowchart LR
-    bluesky[Bluesky Jetstream] -->|every public post| ingest[ingest.py]
+    bluesky[Jetstream] -->|every public post| ingest[ingest.py]
     ingest --> redpanda[(Redpanda)]
     redpanda --> worker[worker.py]
     worker -->|mentions only| postgres[(Postgres)]
