@@ -57,8 +57,14 @@ spec:
               mountPath: /etc/grafana/provisioning/dashboards/dashboards.yml
               subPath: dashboards.yml
             - name: files
+              mountPath: /etc/grafana/provisioning/datasources/prometheus.yml
+              subPath: prometheus.yml
+            - name: files
               mountPath: /var/lib/grafana/dashboards/dashboard.json
               subPath: dashboard.json
+            - name: files
+              mountPath: /var/lib/grafana/dashboards/health.json
+              subPath: health.json
       volumes:
         - name: files
           configMap:

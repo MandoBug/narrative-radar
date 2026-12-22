@@ -20,6 +20,7 @@ flowchart LR
 - **`worker.py`** finds the names in `names.py` and saves each mention.
 - **Postgres** stores the mentions and works out what is unusual (`spikes.sql`) and what was copied (`copied_posts.sql`).
 - **Grafana** shows it all.
+- **Prometheus** checks every 15 seconds that posts are still moving, and sends a Discord message when they are not.
 
 ## What counts as a spike
 
@@ -58,6 +59,7 @@ Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
 - **Posts are split by account.** This keeps each account's posts in order, so a delete never gets ahead of its post. The cost is that one very busy account can fill up one partition.
 - **Redpanda instead of Kafka.** It works the same way for this and uses less memory.
 - **The public page has its own database login.** It can read counts and nothing else, so nobody can use the page to pull up posts or accounts.
+- **Alerts watch the data, not the programs.** During the quiet spells every container said it was up. The alerts count finished posts instead.
 - **Kubernetes on one machine.** Docker Compose was enough for this. I moved it to learn how Kubernetes keeps a system running and updates it.
 
 ## Run it
@@ -66,6 +68,7 @@ Make the passwords first. They stay in `.env`, which is never committed:
 
 ```bash
 for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_PUBLIC_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 16)"; done > .env
+echo "DISCORD_WEBHOOK=your webhook link" >> .env
 ```
 
 **On Kubernetes.** This is how it runs at home. `kustomization.yaml` lists everything that starts, and `k8s/k3s.yaml` has the settings for k3s. Change the address in there to your own.
@@ -73,8 +76,8 @@ for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_PUBLIC_DB_PASSWORD GRA
 ```bash
 sudo install -D -m 644 k8s/k3s.yaml /etc/rancher/k3s/config.yaml
 curl -sfL https://get.k3s.io | sh -
-docker build -t narrative-radar:1 .
-docker save narrative-radar:1 | sudo k3s ctr images import -
+docker build -t narrative-radar:2 .
+docker save narrative-radar:2 | sudo k3s ctr images import -
 sudo kubectl apply -k .
 ```
 
@@ -92,12 +95,11 @@ The dashboard is at http://localhost:3000.
 
 ## Tests
 
-GitHub runs them on every pull request, with a real Postgres and a small fake Jetstream. One of them replays a bug I shipped: posts that all share the same time, with a connection that keeps dropping.
+GitHub runs them on every pull request, with a real Postgres and a small fake Jetstream. One of them replays a bug I shipped: posts that all share the same time, with a connection that keeps dropping. The alerts have tests too, using Prometheus's own test tool.
 
 ## Next
 
 - Catch copies where a few words were changed
 - Check how old the accounts behind a copy are
 - Sentiment for each mention
-- Get an alert from Prometheus when posts stop moving
 - Update the box straight from GitHub with Argo CD

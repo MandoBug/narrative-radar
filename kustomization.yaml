@@ -11,11 +11,13 @@ resources:
   - k8s/worker.yaml
   - k8s/grafana.yaml
   - k8s/grafana-public.yaml
+  - k8s/prometheus.yaml
+  - k8s/alertmanager.yaml
 
 # Raise this number every time the Python code changes.
 images:
   - name: narrative-radar
-    newTag: "1"
+    newTag: "2"
 
 # The passwords stay in .env on the box and never go in the repo.
 secretGenerator:
@@ -36,8 +38,17 @@ configMapGenerator:
       - grafana/datasource.yml
       - grafana/dashboards.yml
       - grafana/dashboard.json
+      - grafana/prometheus.yml
+      - grafana/health.json
   - name: grafana-public
     files:
       - grafana/public/datasource.yml
       - grafana/dashboards.yml
       - grafana/public/dashboard.json
+  - name: prometheus
+    files:
+      - prometheus/prometheus.yml
+      - prometheus/alerts.yml
+  - name: alertmanager
+    files:
+      - prometheus/alertmanager.yml

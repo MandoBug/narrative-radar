@@ -40,3 +40,7 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
       - run: python -m pytest
+      - name: Test the alerts
+        run: >
+          docker run --rm -v "$PWD/prometheus:/rules" --entrypoint promtool
+          prom/prometheus:v3.16.0 test rules /rules/alerts_test.yml

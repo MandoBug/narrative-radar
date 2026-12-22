@@ -1,0 +1,53 @@
+# Made-up numbers, one every minute, to check that each alert fires only when it should.
+rule_files:
+  - alerts.yml
+
+tests:
+  - name: nothing fires while posts are moving
+    interval: 1m
+    input_series:
+      - series: radar_posts_saved_total
+        values: 0+3000x20
+      - series: radar_delay_seconds_count
+        values: 0+3000x20
+      - series: radar_newest_post_seconds
+        values: 0+60x20
+    alert_rule_test: &nothing_fires
+      - {eval_time: 20m, alertname: IngesterStopped}
+      - {eval_time: 20m, alertname: WorkerStopped}
+      - {eval_time: 20m, alertname: DashboardBehind}
+
+  - name: a dead ingester sets off its alert
+    interval: 1m
+    input_series:
+      - series: radar_posts_saved_total
+        values: 0+3000x10 _x10
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: IngesterStopped
+        exp_alerts:
+          - exp_annotations:
+              summary: No new posts have reached Redpanda for about 5 minutes.
+
+  - name: three quiet minutes, like Dec 21, are not enough to wake me up
+    interval: 1m
+    input_series:
+      - series: radar_posts_saved_total
+        values: 0+3000x20
+      - series: radar_delay_seconds_count
+        values: 0+3000x20
+      - series: radar_newest_post_seconds
+        values: 0+60x10 600x3 840+60x6
+    alert_rule_test: *nothing_fires
+
+  - name: a flood that puts the dashboard far behind does
+    interval: 1m
+    input_series:
+      - series: radar_newest_post_seconds
+        values: 0+60x5 300x15
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: DashboardBehind
+        exp_alerts:
+          - exp_annotations:
+              summary: The dashboard is 10m 0s behind Bluesky.

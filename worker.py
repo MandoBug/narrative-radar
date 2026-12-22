@@ -2,11 +2,14 @@
 
 import json
 import os
+import time
 from datetime import datetime, timedelta
 
 import psycopg
 from confluent_kafka import Consumer, KafkaException, TopicPartition
+from prometheus_client import start_http_server
 
+from metrics import DELAY, NEWEST_POST, PORT
 from names import find_names
 
 REDPANDA = os.environ.get("REDPANDA", "localhost:19092")
@@ -16,6 +19,7 @@ MAX_AGE = timedelta(days=1)
 
 
 def main():
+    start_http_server(PORT)
     consumer = Consumer({
         "bootstrap.servers": REDPANDA,
         "group.id": "mentions-worker",
@@ -47,12 +51,14 @@ def process_batch(consumer, db):
     if not messages:
         return
 
-    saved = sum(apply_event(db, json.loads(message.value())) for message in messages)
+    events = [json.loads(message.value()) for message in messages]
+    saved = sum(apply_event(db, event) for event in events)
 
     # Save first, then move our place in Redpanda. If we crash in between,
     # we read the batch again, and the table ignores what it already has.
     db.commit()
     consumer.commit(offsets=next_offsets(messages), asynchronous=False)
+    report_delay(events)
 
     if saved:
         print(f"read {len(messages)} posts, saved {saved} mentions")
@@ -77,6 +83,15 @@ def next_offsets(messages):
         TopicPartition(TOPIC, partition, offset + 1)
         for partition, offset in last_read.items()
     ]
+
+
+def report_delay(events):
+    """Tell Prometheus how old these posts were by the time we saved them."""
+    now = time.time()
+    seen_at = [datetime.fromisoformat(event["time"]).timestamp() for event in events]
+    for seen in seen_at:
+        DELAY.observe(now - seen)
+    NEWEST_POST.set(max(seen_at))
 
 
 def apply_event(db, event):

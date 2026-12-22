@@ -5,8 +5,10 @@ import json
 import os
 
 from confluent_kafka import Consumer, KafkaException, Producer, TopicPartition
+from prometheus_client import start_http_server
 
 from jetstream import stream_events
+from metrics import PORT, POSTS_SAVED
 
 REDPANDA = os.environ.get("REDPANDA", "localhost:19092")
 TOPIC = "posts"
@@ -14,6 +16,7 @@ REPORT_EVERY_SECONDS = 10
 
 
 def main():
+    start_http_server(PORT)
     last_seq = find_last_seq()
     producer = Producer({
         "bootstrap.servers": REDPANDA,
@@ -62,6 +65,7 @@ async def ingest(producer, last_seq):
             print(f"not saved: {error}")
         else:
             counts["saved"] += 1
+            POSTS_SAVED.inc()
 
     reporter = asyncio.create_task(report_progress(counts))
     try:
@@ -94,4 +98,3 @@ async def report_progress(counts):
 
 if __name__ == "__main__":
     main()
-    
