@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+from compression import zstd
+from urllib.request import Request, urlopen
 
 import websockets
 
-HOST = "wss://jetstream.us-west.bsky.network"
-PATH = "/xrpc/network.bsky.jetstream.subscribeEvents"
+EVENTS_URL = "wss://jetstream.us-west.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents"
+DICTIONARY_URL = "https://jetstream.us-west.bsky.network/xrpc/network.bsky.jetstream.getZstdDictionary"
 POSTS_ONLY = "collections=app.bsky.feed.post&kinds=commit"
 
 MAX_RETRY_SECONDS = 30
@@ -42,7 +44,8 @@ async def stream_events(last_seq=None):
 
 async def read_connection(last_seq):
     """Yield events from one connection until it closes."""
-    url = f"{HOST}{PATH}?{POSTS_ONLY}"
+    dictionary = await asyncio.to_thread(fetch_dictionary)
+    url = f"{EVENTS_URL}?{POSTS_ONLY}&zstdDictionary={dictionary.dict_id}"
     if last_seq is not None:
         url += f"&cursor={last_seq}"
 
@@ -54,7 +57,7 @@ async def read_connection(last_seq):
     ) as socket:
         print("connected to Jetstream")
         async for message in socket:
-            frame = json.loads(message)
+            frame = json.loads(zstd.decompress(message, zstd_dict=dictionary))
             if frame["$type"] == "error":
                 raise ConnectionError(frame)
 
@@ -63,4 +66,13 @@ async def read_connection(last_seq):
                 yield event
             else:
                 print(f"server notice: {event}")
-                
+
+
+def fetch_dictionary():
+    """Get the list of common phrases that Jetstream shortens, so we can expand them again.
+
+    They replace it now and then, so we ask for the current one on every connection.
+    """
+    request = Request(DICTIONARY_URL, headers={"User-Agent": "narrative-radar"})
+    with urlopen(request, timeout=10) as response:
+        return zstd.ZstdDict(response.read())
