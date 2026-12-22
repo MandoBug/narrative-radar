@@ -8,11 +8,7 @@ It runs around the clock on a mini PC at home. It only tracks brands and public 
 
 ```mermaid
 flowchart LR
-    bluesky[Jetstream] -->|every public post| ingest[ingest.py]
-    ingest --> redpanda[(Redpanda)]
-    redpanda --> worker[worker.py]
-    worker -->|mentions only| postgres[(Postgres)]
-    postgres --> grafana[Grafana]
+    jetstream[Jetstream] -->|ingest.py| redpanda[(Redpanda)] -->|worker.py| postgres[(Postgres)] --> grafana[Grafana]
 ```
 
 - **`ingest.py`** reads the live stream and puts every post in Redpanda.
@@ -57,7 +53,7 @@ Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
 ```bash
 for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 16)"; done > .env
 docker compose up -d redpanda
-docker compose exec redpanda rpk topic create posts -p 3 -c retention.ms=259200000
+docker compose exec redpanda rpk topic create posts -p 3 -c retention.ms=259200000 -c retention.bytes=10737418240
 docker compose up -d --build
 ```
 
