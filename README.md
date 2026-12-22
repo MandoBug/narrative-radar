@@ -4,6 +4,8 @@ Watches Bluesky in real time and shows when people suddenly start talking about 
 
 It runs around the clock on a mini PC at home. It only tracks brands and public figures, never private people.
 
+**[See the live dashboard](https://homelab.taila5a760.ts.net:8443)** (counts only, no posts)
+
 ![Dashboard showing how many people are talking about each name](docs/dashboard.png)
 
 ## How it works
@@ -55,11 +57,12 @@ Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
 - **Repeats over losses.** The worker saves to Postgres before it moves its place in Redpanda, and the ingester restarts from slightly too early. Both can repeat work, and the primary key ignores repeats.
 - **Posts are split by account.** This keeps each account's posts in order, so a delete never gets ahead of its post. The cost is that one very busy account can fill up one partition.
 - **Redpanda instead of Kafka.** It works the same way for this and uses less memory.
+- **The public page has its own database login.** It can read counts and nothing else, so nobody can use the page to pull up posts or accounts.
 
 ## Run it
 
 ```bash
-for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 16)"; done > .env
+for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_PUBLIC_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 16)"; done > .env
 docker compose up -d redpanda
 docker compose exec redpanda rpk topic create posts -p 3 -c retention.ms=259200000 -c retention.bytes=10737418240
 docker compose up -d --build
