@@ -1,64 +1,96 @@
-"""Read live posts from Jetstream, Bluesky's public stream."""
+"""Send live Bluesky posts to Redpanda."""
 
 import asyncio
 import json
-from datetime import datetime, timedelta, timezone
+import os
 
-import websockets
+from confluent_kafka import Consumer, KafkaException, Producer, TopicPartition
 
-HOST = "wss://jetstream.us-west.bsky.network"
-PATH = "/xrpc/network.bsky.jetstream.subscribeEvents"
-POSTS_ONLY = "collections=app.bsky.feed.post&kinds=commit"
+from jetstream import stream_events
 
-MAX_RETRY_SECONDS = 30
-EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+REDPANDA = os.environ.get("REDPANDA", "localhost:19092")
+TOPIC = "posts"
+REPORT_EVERY_SECONDS = 10
 
 
-async def stream_events(last_event=None):
-    """Yield every event after last_event, and keep going through disconnects."""
-    retry_seconds = 1
+def main():
+    last_event = find_last_event()
+    producer = Producer({
+        "bootstrap.servers": REDPANDA,
+        "enable.idempotence": True,
+        "compression.type": "zstd",
+    })
+    try:
+        asyncio.run(ingest(producer, last_event))
+    except KeyboardInterrupt:
+        print("stopping")
+    finally:
+        # Messages wait in memory for a moment, so send what is left before we exit.
+        producer.flush()
+
+
+def find_last_event():
+    """Find where we stopped by looking at the newest event in each partition."""
+    consumer = Consumer({"bootstrap.servers": REDPANDA, "group.id": "ingester"})
+    partitions = consumer.list_topics(TOPIC, timeout=10).topics[TOPIC].partitions
+    newest = [read_newest(consumer, partition) for partition in partitions]
+    consumer.close()
+
+    # If we crashed, one partition may have missed a few posts. Starting from the
+    # one furthest behind sends some posts twice, which is better than losing any.
+    return min(filter(None, newest), key=lambda event: event["seq"], default=None)
+
+
+def read_newest(consumer, partition):
+    start, end = consumer.get_watermark_offsets(TopicPartition(TOPIC, partition), timeout=10)
+    if start == end:
+        return None
+
+    consumer.assign([TopicPartition(TOPIC, partition, end - 1)])
+    message = consumer.poll(10)
+    if message is None or message.error():
+        raise KafkaException(f"could not read partition {partition}")
+    return json.loads(message.value())
+
+
+async def ingest(producer, last_event):
+    """Hand every event to Redpanda and report how fast it is going."""
+    counts = {"sent": 0, "saved": 0}
+
+    def on_delivery(error, message):
+        if error:
+            print(f"not saved: {error}")
+        else:
+            counts["saved"] += 1
+
+    reporter = asyncio.create_task(report_progress(counts))
+    try:
+        async for event in stream_events(last_event):
+            send(producer, event, on_delivery)
+            counts["sent"] += 1
+    finally:
+        reporter.cancel()
+
+
+def send(producer, event, on_delivery):
+    producer.produce(
+        TOPIC,
+        # Same account, same partition, so a delete never gets ahead of its post.
+        key=event["did"],
+        value=json.dumps(event, ensure_ascii=False),
+        on_delivery=on_delivery,
+    )
+    # Runs on_delivery for messages Redpanda has answered.
+    producer.poll(0)
+
+
+async def report_progress(counts):
     while True:
-        try:
-            async for event in read_connection(last_event):
-                # Jetstream resends the last event we saw when we reconnect.
-                if last_event and event["seq"] == last_event["seq"]:
-                    continue
-                last_event = event
-                retry_seconds = 1
-                yield event
-        except (OSError, websockets.WebSocketException) as error:
-            print(f"disconnected: {error}")
-
-        print(f"reconnecting in {retry_seconds}s")
-        await asyncio.sleep(retry_seconds)
-        retry_seconds = min(retry_seconds * 2, MAX_RETRY_SECONDS)
+        saved_before = counts["saved"]
+        await asyncio.sleep(REPORT_EVERY_SECONDS)
+        speed = (counts["saved"] - saved_before) / REPORT_EVERY_SECONDS
+        print(f"{speed:.1f} saved/sec, {counts['sent']} sent, {counts['saved']} saved")
 
 
-async def read_connection(last_event):
-    """Yield events from one connection until it closes."""
-    url = f"{HOST}{PATH}?{POSTS_ONLY}"
-    if last_event:
-        url += f"&cursor={resume_time(last_event)}"
-
-    async with websockets.connect(url, subprotocols=["xrpc.v1.json"]) as socket:
-        print("connected to Jetstream")
-        async for message in socket:
-            frame = json.loads(message)
-            if frame["$type"] == "error":
-                raise ConnectionError(frame)
-
-            event = frame["payload"]
-            if "seq" in event:
-                yield event
-            else:
-                print(f"server notice: {event}")
-
-
-def resume_time(event):
-    """Return the event's time in microseconds, which Jetstream takes as a place to resume.
-
-    If we were gone too long, a time gets us the oldest event it still has.
-    A seq would be rejected instead.
-    """
-    seen = datetime.fromisoformat(event["witnessedAt"])
-    return (seen - EPOCH) // timedelta(microseconds=1)
+if __name__ == "__main__":
+    main()
