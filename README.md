@@ -19,7 +19,7 @@ Jetstream -> `ingest.py` -> Redpanda -> `worker.py` -> Postgres
 ## Run it
 
 ```bash
-echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+for name in POSTGRES_PASSWORD GRAFANA_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 16)"; done > .env
 docker compose up -d redpanda
 docker compose exec redpanda rpk topic create posts -p 3 -c retention.ms=259200000
 docker compose up -d --build
@@ -30,6 +30,8 @@ Watch it work:
 ```bash
 docker compose logs -f ingester worker
 ```
+
+The dashboard is at http://localhost:3000.
 
 ## Numbers so far
 
