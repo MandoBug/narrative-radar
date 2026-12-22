@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 
-from confluent_kafka import Producer
+from confluent_kafka import Consumer, KafkaException, Producer, TopicPartition
 
 from jetstream import stream_events
 
@@ -14,13 +14,14 @@ REPORT_EVERY_SECONDS = 10
 
 
 def main():
+    last_event = find_last_event()
     producer = Producer({
         "bootstrap.servers": REDPANDA,
         "enable.idempotence": True,
         "compression.type": "zstd",
     })
     try:
-        asyncio.run(ingest(producer))
+        asyncio.run(ingest(producer, last_event))
     except KeyboardInterrupt:
         print("stopping")
     finally:
@@ -28,7 +29,31 @@ def main():
         producer.flush()
 
 
-async def ingest(producer):
+def find_last_event():
+    """Find where we stopped by looking at the newest event in each partition."""
+    consumer = Consumer({"bootstrap.servers": REDPANDA, "group.id": "ingester"})
+    partitions = consumer.list_topics(TOPIC, timeout=10).topics[TOPIC].partitions
+    newest = [read_newest(consumer, partition) for partition in partitions]
+    consumer.close()
+
+    # If we crashed, one partition may have missed a few posts. Starting from the
+    # one furthest behind sends some posts twice, which is better than losing any.
+    return min(filter(None, newest), key=lambda event: event["seq"], default=None)
+
+
+def read_newest(consumer, partition):
+    start, end = consumer.get_watermark_offsets(TopicPartition(TOPIC, partition), timeout=10)
+    if start == end:
+        return None
+
+    consumer.assign([TopicPartition(TOPIC, partition, end - 1)])
+    message = consumer.poll(10)
+    if message is None or message.error():
+        raise KafkaException(f"could not read partition {partition}")
+    return json.loads(message.value())
+
+
+async def ingest(producer, last_event):
     """Hand every event to Redpanda and report how fast it is going."""
     counts = {"sent": 0, "saved": 0}
 
@@ -40,7 +65,7 @@ async def ingest(producer):
 
     reporter = asyncio.create_task(report_progress(counts))
     try:
-        async for event in stream_events():
+        async for event in stream_events(last_event):
             send(producer, event, on_delivery)
             counts["sent"] += 1
     finally:
