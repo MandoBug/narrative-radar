@@ -49,8 +49,6 @@ services:
       - redpanda
     mem_limit: 512m
     restart: unless-stopped
-    # Same as Ctrl + C, so the script can finish cleanly.
-    stop_signal: SIGINT
 
   worker:
     build: .
@@ -64,7 +62,6 @@ services:
       - postgres
     mem_limit: 512m
     restart: unless-stopped
-    stop_signal: SIGINT
 
   grafana:
     image: grafana/grafana:13.4.0

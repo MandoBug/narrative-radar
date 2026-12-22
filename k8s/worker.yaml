@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  # The posts topic has 3 partitions, so up to 3 workers can share the work.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: narrative-radar
+          command: [python, worker.py]
+          env:
+            - name: REDPANDA
+              value: redpanda:9092
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: passwords
+                  key: POSTGRES_PASSWORD
+          resources:
+            limits:
+              memory: 512Mi

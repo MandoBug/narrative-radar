@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingester
+spec:
+  # Two ingesters would save every post twice, so stop the old one before starting a new one.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ingester
+  template:
+    metadata:
+      labels:
+        app: ingester
+    spec:
+      # Runs first, and the ingester waits for it to finish.
+      initContainers:
+        - name: create-topic
+          image: docker.redpanda.com/redpandadata/redpanda:v26.2.2
+          command:
+            - rpk
+            - topic
+            - create
+            - posts
+            - --if-not-exists
+            - --partitions=3
+            - --topic-config=retention.ms=259200000
+            - --topic-config=retention.bytes=10737418240
+            - -X
+            - brokers=redpanda:9092
+          resources:
+            limits:
+              memory: 256Mi
+      containers:
+        - name: ingester
+          image: narrative-radar
+          command: [python, ingest.py]
+          env:
+            - name: REDPANDA
+              value: redpanda:9092
+          resources:
+            limits:
+              memory: 512Mi
