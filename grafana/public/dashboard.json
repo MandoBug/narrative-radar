@@ -35,7 +35,7 @@
     {
       "id": 1,
       "title": "People talking, every 10 minutes",
-      "description": "Unique accounts, not posts, so one loud bot counts once. The newest point is low until its 10 minutes are over.",
+      "description": "Unique accounts, not posts, so one loud bot counts once. A point shows up once its 10 minutes are over.",
       "type": "timeseries",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -57,7 +57,7 @@
           "format": "time_series",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT window_start AS \"time\", name AS metric, people\nFROM activity\nWHERE $__timeFilter(window_start)\nORDER BY 1"
+          "rawSql": "SELECT window_start AS \"time\", name AS metric, people\nFROM activity\nWHERE $__timeFilter(window_start) AND window_start < date_bin('10 minutes', now(), 'epoch')\nORDER BY 1"
         }
       ],
       "options": {

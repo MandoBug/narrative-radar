@@ -29,6 +29,12 @@ Each name is compared to itself. A spike is a 10 minute window with at least 3 t
 
 It counts people, not posts. One account posting 500 times is still one person.
 
+## What it caught
+
+On December 22, 2026, SpaceX caught a returning Starship with its launch tower at about 11:45 AM Pacific. One person had posted about SpaceX that minute. The next minute it was 9, and the count passed the spike limit before 11:50. It is the pink line in the picture above.
+
+It is not always right. Earlier that morning it flagged Tesla for 13 people who were all talking about different things. A spike says where to look, and someone still has to read the posts.
+
 ## What counts as copied text
 
 The dashboard lists any text that 3 or more accounts posted within minutes of each other. Links, @names, punctuation and capitals are ignored, so small edits to those do not hide a copy.
@@ -41,10 +47,15 @@ Measured on an HP ProDesk with an i5-6500T and 16GB of RAM.
 
 | | |
 |---|---|
-| Normal traffic | about 50 posts/sec |
+| Normal traffic | about 45 posts/sec |
 | Busiest 10 seconds | 3,488 posts/sec |
 | Replaying 1.2 million stored posts | about 28,000 posts/sec |
-| Median delay from Jetstream | 0.18s over 10 minutes |
+| From Bluesky's stream to the database, in a normal minute | half in under 0.8s, 95% in under 2s |
+| The same, over a full hour with a flood in it | half in under 16s, 95% in under 90s |
+| Download per post | about 480 bytes compressed, over 1,200 before |
+| From a stopped ingester to a Discord message | about 5 and a half minutes |
+
+A flood is Jetstream sending an account's whole history again, sometimes tens of thousands of posts at once. The dashboard runs late until it passes, but no posts are lost.
 
 ## Problems I ran into
 
@@ -101,6 +112,8 @@ The dashboard is at http://localhost:3000.
 2. Merging it updates `main`.
 3. Argo CD, running on the box, sees the change within a few minutes and applies it. It also undoes changes made by hand, so the repo always matches what is running.
 
+![Argo CD showing every part of the project running and healthy](docs/argocd.png)
+
 The passwords never go through GitHub. They were put in the cluster once, by hand.
 
 ## Tests
@@ -109,6 +122,7 @@ GitHub runs them on every pull request, with a real Postgres and a small fake Je
 
 ## Next
 
+- Find out what limits the speed in a flood now. The busiest script uses a third of one CPU core, so it is not the CPU
 - Catch copies where a few words were changed
 - Check how old the accounts behind a copy are
 - Sentiment for each mention
