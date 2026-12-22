@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Ask for every pod behind each name, so three workers show up as three.
+scrape_configs:
+  - job_name: ingester
+    dns_sd_configs:
+      - names: [ingester]
+        type: A
+        port: 8000
+  - job_name: worker
+    dns_sd_configs:
+      - names: [worker]
+        type: A
+        port: 8000
+
+rule_files:
+  - alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]

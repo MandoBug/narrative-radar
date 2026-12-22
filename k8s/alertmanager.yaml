@@ -1,0 +1,50 @@
+# Takes alerts from Prometheus and sends them to Discord, without repeating itself.
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+spec:
+  selector:
+    app: alertmanager
+  ports:
+    - port: 9093
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+spec:
+  selector:
+    matchLabels:
+      app: alertmanager
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+    spec:
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.33.0
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9093
+          resources:
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alertmanager
+            # Anyone with this link can post in the channel, so it is a secret too.
+            - name: discord
+              mountPath: /etc/discord
+      volumes:
+        - name: config
+          configMap:
+            name: alertmanager
+        - name: discord
+          secret:
+            secretName: passwords
+            items:
+              - key: DISCORD_WEBHOOK
+                path: DISCORD_WEBHOOK

@@ -1,0 +1,11 @@
+route:
+  receiver: discord
+  # Say it once, and again every 4 hours if it is still broken.
+  repeat_interval: 4h
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /etc/discord/DISCORD_WEBHOOK
+        title: 'Narrative Radar {{ if eq .Status "firing" }}needs a look{{ else }}is fine again{{ end }}'
+        message: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'

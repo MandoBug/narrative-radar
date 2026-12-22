@@ -1,0 +1,22 @@
+# These watch whether posts are moving, because "Up" only means a program exists.
+# "or vector(0)" counts a missing pod as zero, so a dead pod sets off the alert too.
+groups:
+  - name: pipeline
+    rules:
+      - alert: IngesterStopped
+        expr: (sum(increase(radar_posts_saved_total[3m])) or vector(0)) == 0
+        for: 2m
+        annotations:
+          summary: No new posts have reached Redpanda for about 5 minutes.
+
+      - alert: WorkerStopped
+        expr: (sum(increase(radar_delay_seconds_count[3m])) or vector(0)) == 0
+        for: 2m
+        annotations:
+          summary: The worker has not finished a post for about 5 minutes.
+
+      - alert: DashboardBehind
+        expr: time() - max(radar_newest_post_seconds > 0) > 300
+        for: 2m
+        annotations:
+          summary: The dashboard is {{ $value | humanizeDuration }} behind Bluesky.

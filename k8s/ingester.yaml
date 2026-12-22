@@ -43,3 +43,15 @@ spec:
           resources:
             limits:
               memory: 512Mi
+---
+# No address of its own. The name lists every ingester pod, so Prometheus can find them all.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingester
+spec:
+  clusterIP: None
+  selector:
+    app: ingester
+  ports:
+    - port: 8000

@@ -30,3 +30,15 @@ spec:
           resources:
             limits:
               memory: 512Mi
+---
+# No address of its own. The name lists every worker pod, so Prometheus can find them all.
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker
+spec:
+  clusterIP: None
+  selector:
+    app: worker
+  ports:
+    - port: 8000
