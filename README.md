@@ -13,10 +13,10 @@ flowchart LR
     jetstream[Jetstream] -->|ingest.py| redpanda[(Redpanda)] -->|worker.py| postgres[(Postgres)] --> grafana[Grafana]
 ```
 
-- **`ingest.py`** reads the live stream and puts every post in Redpanda.
+- **`ingest.py`** reads the live stream, compressed to save bandwidth, and puts every post in Redpanda.
 - **Redpanda** holds the last 3 days of posts, so nothing is lost if the worker stops, and old posts can be run through new code.
 - **`worker.py`** finds the names in `names.py` and saves each mention.
-- **Postgres** stores the mentions and works out what is unusual (`spikes.sql`).
+- **Postgres** stores the mentions and works out what is unusual (`spikes.sql`) and what was copied (`copied_posts.sql`).
 - **Grafana** shows it all.
 
 ## What counts as a spike
@@ -24,6 +24,12 @@ flowchart LR
 Each name is compared to itself. A spike is a 10 minute window with at least 3 times the usual number of people for that name, and at least 10 of them.
 
 It counts people, not posts. One account posting 500 times is still one person.
+
+## What counts as copied text
+
+The dashboard lists any text that 3 or more accounts posted within minutes of each other. Links, @names, punctuation and capitals are ignored, so small edits to those do not hide a copy.
+
+This does not prove the accounts are working together. People sharing the same headline look the same, so a person still has to check. It also misses copies where someone changed a word.
 
 ## Numbers
 
@@ -63,6 +69,7 @@ The dashboard is at http://localhost:3000.
 
 ## Next
 
-- Find groups of accounts posting the same text at the same time
+- Catch copies where a few words were changed
+- Check how old the accounts behind a copy are
 - Sentiment for each mention
 - Move to Kubernetes (k3s) with Argo CD, and watch the pipeline with Prometheus
