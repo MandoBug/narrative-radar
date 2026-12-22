@@ -1,0 +1,61 @@
+# Argo CD itself: the official install, minus the parts one person does not need.
+# Start it with: kubectl apply -k argocd --server-side --force-conflicts
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+
+patches:
+  # Not needed here: company logins, Slack messages, and making many apps from one template.
+  - target:
+      kind: Deployment
+      name: argocd-(dex-server|notifications-controller|applicationset-controller)
+    patch: |
+      - op: add
+        path: /spec/replicas
+        value: 0
+
+  # Memory limits, like everything else on this box.
+  - target:
+      kind: StatefulSet
+      name: argocd-application-controller
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: {limits: {memory: 1Gi}}
+  - target:
+      kind: Deployment
+      name: argocd-(server|repo-server)
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: {limits: {memory: 512Mi}}
+  - target:
+      kind: Deployment
+      name: argocd-redis
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: {limits: {memory: 128Mi}}
+
+  # The page opens at localhost:30302 on the box, through the same SSH tunnel as Grafana.
+  - target:
+      kind: Service
+      name: argocd-server
+    patch: |
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30302
+  - target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
+    patch: |
+      - op: add
+        path: /data
+        value: {server.insecure: "true"}

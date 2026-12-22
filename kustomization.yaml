@@ -1,4 +1,5 @@
-# Everything Kubernetes should run. Start or update it all with: kubectl apply -k .
+# Everything Kubernetes should run. Argo CD reads this from the main branch.
+# The passwords are not here. They were put in the cluster by hand, from .env.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: radar
@@ -14,15 +15,11 @@ resources:
   - k8s/prometheus.yaml
   - k8s/alertmanager.yaml
 
-# Raise this number every time the Python code changes.
+# Raise this number every time the Python code changes. GitHub builds the image with it.
 images:
   - name: narrative-radar
-    newTag: "2"
-
-# The passwords stay in .env on the box and never go in the repo.
-secretGenerator:
-  - name: passwords
-    envs: [.env]
+    newName: ghcr.io/mandobug/narrative-radar
+    newTag: "3"
 
 # Files the containers need. When one changes, Kubernetes restarts whoever uses it.
 configMapGenerator:

@@ -1,0 +1,26 @@
+# Tells Argo CD what to run: whatever kustomization.yaml says on the main branch.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: narrative-radar
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/MandoBug/narrative-radar
+    targetRevision: main
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: radar
+  syncPolicy:
+    automated:
+      # Delete what was removed from the repo, and undo changes made by hand.
+      prune: true
+      selfHeal: true
+  # Kubernetes fills in extra details here, and they can never be changed later anyway.
+  ignoreDifferences:
+    - group: apps
+      kind: StatefulSet
+      jsonPointers:
+        - /spec/volumeClaimTemplates
