@@ -35,6 +35,7 @@ services:
       # Postgres runs these once, the first time it starts with an empty database.
       - ./schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
       - ./grafana/user.sql:/docker-entrypoint-initdb.d/2-grafana-user.sql:ro
+      - ./spikes.sql:/docker-entrypoint-initdb.d/3-spikes.sql:ro
 
   ingester:
     build: .
