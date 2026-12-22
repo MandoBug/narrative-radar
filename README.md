@@ -76,8 +76,8 @@ echo "DISCORD_WEBHOOK=your webhook link" >> .env
 ```bash
 sudo install -D -m 644 k8s/k3s.yaml /etc/rancher/k3s/config.yaml
 curl -sfL https://get.k3s.io | sh -
-docker build -t narrative-radar:2 .
-docker save narrative-radar:2 | sudo k3s ctr images import -
+sudo kubectl create namespace radar
+sudo kubectl create secret generic passwords --namespace radar --from-env-file=.env
 sudo kubectl apply -k .
 ```
 
@@ -93,6 +93,14 @@ docker compose up -d --build
 
 The dashboard is at http://localhost:3000.
 
+## How a change gets to the box
+
+1. A pull request runs the tests and builds the image.
+2. Merging it updates `main`.
+3. Argo CD, running on the box, sees the change within a few minutes and applies it. It also undoes changes made by hand, so the repo always matches what is running.
+
+The passwords never go through GitHub. They were put in the cluster once, by hand.
+
 ## Tests
 
 GitHub runs them on every pull request, with a real Postgres and a small fake Jetstream. One of them replays a bug I shipped: posts that all share the same time, with a connection that keeps dropping. The alerts have tests too, using Prometheus's own test tool.
@@ -102,4 +110,3 @@ GitHub runs them on every pull request, with a real Postgres and a small fake Je
 - Catch copies where a few words were changed
 - Check how old the accounts behind a copy are
 - Sentiment for each mention
-- Update the box straight from GitHub with Argo CD

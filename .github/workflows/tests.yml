@@ -40,7 +40,36 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
       - run: python -m pytest
+      - name: Check that the Kubernetes files fit together
+        run: kubectl kustomize . > /dev/null
       - name: Test the alerts
         run: >
           docker run --rm -v "$PWD/prometheus:/rules" --entrypoint promtool
           prom/prometheus:v3.16.0 test rules /rules/alerts_test.yml
+
+  # Built in the pull request, so the image is ready before Argo CD asks for it.
+  image:
+    needs: test
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Look for a new version number
+        id: version
+        run: bash .github/new_version.sh narrative-radar ':(glob)*.py' requirements.txt Dockerfile >> "$GITHUB_OUTPUT"
+
+      - name: Build the image and send it to GitHub's image store
+        if: steps.version.outputs.number
+        env:
+          IMAGE: ghcr.io/mandobug/narrative-radar:${{ steps.version.outputs.number }}
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker build --tag "$IMAGE" --label org.opencontainers.image.source=https://github.com/MandoBug/narrative-radar .
+          docker push "$IMAGE"
