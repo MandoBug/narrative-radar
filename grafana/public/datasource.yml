@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: Postgres
+    uid: postgres
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: grafana_public
+    secureJsonData:
+      password: $GRAFANA_PUBLIC_DB_PASSWORD
+    jsonData:
+      database: radar
+      sslmode: disable
+      postgresVersion: 1500
+      # Lower than the limit on the login itself, so a busy page waits instead of failing.
+      maxOpenConns: 5
