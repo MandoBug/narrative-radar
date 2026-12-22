@@ -4,6 +4,8 @@ Watches Bluesky in real time and shows when people suddenly start talking about 
 
 It runs around the clock on a mini PC at home. It only tracks brands and public figures, never private people.
 
+![Dashboard showing how many people are talking about each name](docs/dashboard.png)
+
 ## How it works
 
 ```mermaid
