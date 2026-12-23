@@ -12,7 +12,9 @@ It runs around the clock on Kubernetes (k3s), on a mini PC at home. It only trac
 
 ```mermaid
 flowchart LR
-    jetstream[Jetstream] -->|ingest.py| redpanda[(Redpanda)] -->|worker.py| postgres[(Postgres)] --> grafana[Grafana]
+    jetstream[Jetstream] --> ingest[ingest.py] --> redpanda[(Redpanda)] --> worker[worker.py] --> postgres[(Postgres)] --> grafana[Grafana]
+    ingest & worker -.-> prometheus[Prometheus] -.->|if posts stop| discord[Discord]
+    postgres <--> dbt[dbt, every night]
 ```
 
 - **`ingest.py`** reads the live stream, compressed to save bandwidth, and puts every post in Redpanda.
